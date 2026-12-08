@@ -1640,3 +1640,51 @@ def test_skip_reason_looks_like_condition_warns_once_per_reason(
     )
     result = pytester.runpytest("-W", "default::pytest.PytestWarning")
     result.assert_outcomes(skipped=4, warnings=2)
+
+
+def test_skip_during_teardown_warning(pytester):
+    pytester.makepyfile("""
+        import pytest
+
+        @pytest.fixture
+        def resource():
+            yield
+            pytest.skip("Skipping during teardown")
+
+        def test_example(resource):
+            assert True
+    """)
+
+    result = pytester.runpytest("-ra")
+    result.assert_outcomes(passed=1, skipped=1, warnings=1)
+    result.stdout.fnmatch_lines([
+        "*PytestDeprecationWarning: Calling pytest.skip() during teardown is deprecated.*"
+    ])
+
+
+def test_skip_during_setup_no_warning(pytester):
+    pytester.makepyfile("""
+        import pytest
+
+        @pytest.fixture
+        def resource():
+            pytest.skip("Skipping during setup")
+
+        def test_example(resource):
+            assert True
+    """)
+
+    result = pytester.runpytest()
+    result.assert_outcomes(skipped=1, warnings=0)
+
+
+def test_skip_during_call_no_warning(pytester):
+    pytester.makepyfile("""
+        import pytest
+
+        def test_example():
+            pytest.skip("Skipping during test")
+    """)
+
+    result = pytester.runpytest()
+    result.assert_outcomes(skipped=1, warnings=0)

@@ -195,9 +195,24 @@ def pytest_runtest_call(item: Item) -> None:
 
 
 def pytest_runtest_teardown(item: Item, nextitem: Item | None) -> None:
+    import warnings
+    from _pytest.outcomes import Skipped
+    from _pytest.warning_types import PytestDeprecationWarning
+
     _update_current_test_var(item, "teardown")
-    item.session._setupstate.teardown_exact(nextitem)
-    _update_current_test_var(item, None)
+
+    try:
+        item.session._setupstate.teardown_exact(nextitem)
+    except Skipped:
+        warnings.warn(
+            PytestDeprecationWarning(
+                "Calling pytest.skip() during teardown is deprecated."
+            ),
+            stacklevel=2,
+        )
+        raise
+    finally:
+        _update_current_test_var(item, None)
 
 
 def _update_current_test_var(
